@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="fil">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz: Larawang Sanaysay</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #1a1a2e;
+    color: #eee;
+    min-height: 100vh;
+    padding: 30px 20px;
+  }
+  .container { max-width: 780px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 36px; }
+  header h1 { font-size: 2rem; color: #e2b96f; letter-spacing: 1px; }
+  header p { color: #aaa; margin-top: 6px; font-size: 0.95rem; }
+  .score-bar {
+    position: sticky; top: 0;
+    background: #0d0d1a;
+    border-bottom: 1px solid #0f3460;
+    padding: 12px 20px;
+    display: flex; justify-content: space-between; align-items: center;
+    z-index: 100; margin-bottom: 28px; border-radius: 8px;
+  }
+  .score-label { color: #aaa; font-size: 0.9rem; }
+  .score-value { color: #e2b96f; font-size: 1.3rem; font-weight: 700; }
+  .question-card {
+    background: #16213e;
+    border: 1px solid #0f3460;
+    border-radius: 12px;
+    padding: 22px 26px;
+    margin-bottom: 20px;
+    transition: border-color 0.3s;
+  }
+  .question-card.correct { border-color: #4caf50; }
+  .question-card.wrong { border-color: #f44336; }
+  .q-number { font-size: 0.75rem; color: #e2b96f; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .q-type-badge {
+    display: inline-block; font-size: 0.68rem; padding: 2px 8px;
+    border-radius: 20px; margin-left: 8px; font-weight: 600; letter-spacing: 0.5px; vertical-align: middle;
+  }
+  .badge-mc { background: #1b4080; color: #90caf9; }
+  .badge-tf { background: #4a1080; color: #ce93d8; }
+  .badge-fill { background: #804010; color: #ffcc80; }
+  .q-text { font-size: 1rem; line-height: 1.6; margin-bottom: 16px; color: #ddd; }
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .option-btn {
+    background: #0f3460; border: 1.5px solid #1a4a80; color: #ddd;
+    padding: 10px 16px; border-radius: 8px; cursor: pointer;
+    text-align: left; font-size: 0.93rem; transition: background 0.2s, border-color 0.2s;
+  }
+  .option-btn:hover:not(:disabled) { background: #1b5090; border-color: #e2b96f; }
+  .option-btn.correct-ans { background: #1b5e20; border-color: #4caf50; color: #fff; }
+  .option-btn.wrong-ans { background: #7f1d1d; border-color: #f44336; color: #fff; }
+  .option-btn:disabled { cursor: default; }
+  .hint { font-size: 0.78rem; color: #888; margin-bottom: 10px; font-style: italic; }
+  .fill-wrap { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .fill-input {
+    background: #0f3460; border: 1.5px solid #1a4a80; color: #eee;
+    padding: 9px 14px; border-radius: 8px; font-size: 0.93rem;
+    flex: 1; min-width: 200px; outline: none; transition: border-color 0.2s;
+  }
+  .fill-input:focus { border-color: #e2b96f; }
+  .fill-input.correct-ans { border-color: #4caf50; background: #1b5e20; }
+  .fill-input.wrong-ans { border-color: #f44336; background: #7f1d1d; }
+  .fill-btn {
+    background: #e2b96f; color: #1a1a2e; border: none;
+    padding: 9px 18px; border-radius: 8px; cursor: pointer;
+    font-size: 0.88rem; font-weight: 700; transition: opacity 0.2s;
+  }
+  .fill-btn:hover:not(:disabled) { opacity: 0.85; }
+  .fill-btn:disabled { opacity: 0.4; cursor: default; }
+  .feedback { margin-top: 12px; font-size: 0.88rem; padding: 8px 12px; border-radius: 6px; display: none; }
+  .feedback.show { display: block; }
+  .feedback.correct { background: #1b5e20; color: #a5d6a7; }
+  .feedback.wrong { background: #7f1d1d; color: #ef9a9a; }
+  .submit-btn {
+    display: block; margin: 30px auto 0;
+    background: #e2b96f; color: #1a1a2e; border: none;
+    padding: 14px 40px; font-size: 1rem; font-weight: 700;
+    border-radius: 10px; cursor: pointer; transition: opacity 0.2s;
+  }
+  .submit-btn:hover { opacity: 0.85; }
+  .result-box {
+    background: #16213e; border: 1px solid #e2b96f; border-radius: 12px;
+    padding: 30px; text-align: center; margin-top: 30px; display: none;
+  }
+  .result-box h2 { font-size: 1.6rem; color: #e2b96f; margin-bottom: 10px; }
+  .result-box p { color: #ccc; font-size: 1rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>📸 Larawang Sanaysay</h1>
+    <p>20-Point Quiz · Mataas na Antas ng Pag-unawa</p>
+  </header>
+
+  <div class="score-bar">
+    <span class="score-label">Kasalukuyang Puntos:</span>
+    <span class="score-value" id="scoreDisplay">0 / 20</span>
+  </div>
+
+  <div id="quiz"></div>
+  <button class="submit-btn" onclick="showResult()">Tingnan ang Resulta</button>
+  <div class="result-box" id="resultBox">
+    <h2 id="resultTitle"></h2>
+    <p id="resultMsg"></p>
+  </div>
+</div>
+
+<script>
+const questions = [
+  {
+    type: "mc",
+    q: "Alin sa mga sumusunod ang PINAKATAMANG kahulugan ng larawang-sanaysay?",
+    opts: [
+      "Isang sanaysay na puno ng mga detalyadong paglalarawan ng kalikasan gamit ang mga salita",
+      "Isang koleksyon ng mga larawang nakaayos sa partikular na pagkakasunod-sunod upang ipahayag ang mga pangyayari, damdamin, at konsepto",
+      "Isang uri ng nobela na ginagamitan ng mga ilustrasyon upang mapadali ang pag-unawa",
+      "Isang presentasyong ginagamit sa mga kumperensyang pang-akademiko"
+    ],
+    ans: 1,
+    exp: "Ang larawang-sanaysay ay koleksyon ng mga larawang nakaayos sa partikular na pagkakasunod-sunod upang ipahayag ang mga pangyayari, damdamin, at konsepto sa pinakapayak na paraan."
+  },
+  {
+    type: "tf",
+    q: "TAMA o MALI: Ang larawang-sanaysay ay maaaring magpahayag ng isang ideya ngunit HINDI maaaring magpahayag ng isang panig ng isyu.",
+    opts: ["Tama", "Mali"],
+    ans: 1,
+    exp: "Mali. Ang photo essay ay maaaring magpahayag ng kronolohikal na istorya, isang ideya, O isang panig ng isyu — kasama ang pagpapahayag ng isang panig ng isyu."
+  },
+  {
+    type: "mc",
+    q: "Alin sa apat na kahalagahan ng larawang-sanaysay ang HINDI binanggit sa presentasyon?",
+    opts: [
+      "Humahasa sa kritikal na pag-iisip",
+      "Nagpapalinaw ng ideya sa pamamagitan ng biswal na presentasyon",
+      "Nagpapalakas ng memorya at kakayahang kabisahin ang impormasyon",
+      "Nagpapalawak ng kamalayan sa mga realidad at isyu sa lipunan"
+    ],
+    ans: 2,
+    exp: "Ang pagpapalakas ng memorya at kakayahang kabisahin ang impormasyon ay hindi kabilang sa mga kahalagahang binanggit. Ang apat na kahalagahan ay: kritikal na pag-iisip, paglilinaw ng ideya, kasanayan sa pagsulat, at pagpapalawak ng kamalayan."
+  },
+  {
+    type: "fill",
+    q: "Ang larawang-sanaysay ay tinatawag na ________ o photo essay sa Ingles.",
+    ans: "pictorial essay",
+    alt: ["pictorial essay", "pictorial"],
+    exp: "Ang katumbas ng larawang-sanaysay sa Ingles ay 'pictorial essay' o 'photo essay.'"
+  },
+  {
+    type: "mc",
+    q: "Kung sasabihin ng isang mag-aaral na 'Mas mahalaga ang mga imahe kaysa mga salita sa larawang-sanaysay,' tama ba siya? Bakit?",
+    opts: [
+      "Oo, dahil ang larawang-sanaysay ay nakabatay sa biswal na komunikasyon",
+      "Oo, dahil ang mga larawan ay libu-libong salita na ang katumbas",
+      "Hindi, dahil ang mga salita ang pangunahing kasangkapan habang ang imahe ang nagbibigay-buhay sa sanaysay",
+      "Hindi, dahil pantay ang kahalagahan ng salita at imahe — hindi maaaring mas mahalaga ang isa"
+    ],
+    ans: 2,
+    exp: "Hindi. Ayon sa presentasyon, ang mga salita ang pangunahing kasangkapan, samantalang ang mga imahe ang nagbibigay-buhay sa sanaysay — ang salita ang pundasyon."
+  },
+  {
+    type: "tf",
+    q: "TAMA o MALI: Ang emosyon sa larawang-sanaysay ay nagdadagdag ng kalaliman sa kwento, kaya kahit walang malinaw na tekstwal na paliwanag, sapat na ang damdaming nakapaloob sa mga larawan.",
+    opts: ["Tama", "Mali"],
+    ans: 1,
+    exp: "Mali. Ang mga salita ay pangunahing kasangkapan — hindi sapat ang emosyon at imahe lamang nang walang mga salita. Ang parehong elemento ay kailangan sa isang epektibong larawang-sanaysay."
+  },
+  {
+    type: "mc",
+    q: "Alin ang TAMANG pagkakasunod-sunod ng mga pangunahing hakbang sa paggawa ng larawang-sanaysay?",
+    opts: [
+      "Kumuha ng larawan → Pumili ng paksa → Hanapin ang tunay na kwento → Magsagawa ng pananaliksik",
+      "Pumili ng paksa → Magsagawa ng pananaliksik → Hanapin ang tunay na kwento → Pagpasyahan ang mga larawang kukunin",
+      "Hanapin ang tunay na kwento → Pumili ng paksa → Kumuha ng larawan → Mag-publish",
+      "Magsagawa ng pananaliksik → Mag-publish → Pumili ng paksa → Kumuha ng larawan"
+    ],
+    ans: 1,
+    exp: "Ang tamang pagkakasunod-sunod: Pumili ng paksa → Magsagawa ng pananaliksik → Hanapin ang tunay na kwento → Pagpasyahan ang mga larawang kukunin."
+  },
+  {
+    type: "mc",
+    q: "Bakit kailangan pang 'pagpasyahan ang mga larawang kukunin' bilang isa sa mga hakbang? Alin ang pinakamainam na sagot?",
+    opts: [
+      "Upang matiyak na maganda at aesthetically pleasing ang lahat ng larawan",
+      "Dahil ang bawat shot ay katulad ng isang pangungusap sa isang talata — bawat isa ay dapat magbigay-diin ng kakaibang konsepto o emosyon",
+      "Upang makatipid sa oras at hindi na kailangang kumuha ng maraming larawan",
+      "Dahil ang mas maraming larawan, mas maganda ang larawang-sanaysay"
+    ],
+    ans: 1,
+    exp: "Ang bawat shot ay tulad ng pangungusap sa isang talata — bawat isa ay dapat bigyang-diin ang iba't ibang konsepto o emosyon na maaaring pagtagpi-tagpiin kasama ng iba pang larawan."
+  },
+  {
+    type: "fill",
+    q: "Ang pagkakabukas-loob ng manunulat sa pagpapahayag ng kaniyang damdamin at karanasan ay nagbibigay ________ sa larawang-sanaysay.",
+    ans: "kulay",
+    alt: ["kulay", "color", "buhay"],
+    exp: "Ang pagiging bukas-loob ng manunulat ay nagbibigay kulay sa larawang-sanaysay."
+  },
+  {
+    type: "mc",
+    q: "Isang mag-aaral ang gumawa ng larawang-sanaysay tungkol sa kalikasan ngunit hindi inilagay ang mga larawan sa maayos na pagkakasunod-sunod. Anong pangunahing katangian ng larawang-sanaysay ang NALABAG niya?",
+    opts: [
+      "Ang paggamit ng emosyon at damdamin",
+      "Ang paggamit ng mga salita bilang kasangkapan",
+      "Ang paglalagay ng mga larawan sa partikular na pagkakasunod-sunod",
+      "Ang pagpili ng paksa ayon sa interes"
+    ],
+    ans: 2,
+    exp: "Ang pangunahing katangian ng larawang-sanaysay ay ang mga larawang inilalagay sa isang PARTIKULAR NA PAGKAKASUNOD-SUNOD — ang pagkagulo ng ayos ay direktang sumasalungat sa kahulugan nito."
+  },
+  {
+    type: "tf",
+    q: "TAMA o MALI: Ayon sa presentasyon, ang pananaliksik ay opsyonal — maaaring tuwirang kumuha ng larawan kung malinaw na ang gusto mong paksa.",
+    opts: ["Tama", "Mali"],
+    ans: 1,
+    exp: "Mali. Ayon sa 'Mga Dapat Tandaan,' KAILANGANG magsagawa ng pananaliksik bago isagawa ang larawang-sanaysay — ito ang ikalawang hakbang na hindi maaaring laktawan."
+  },
+  {
+    type: "mc",
+    q: "Kung ang isang photo essay ay nagpapakita ng buhay ng mga magsasaka sa isang lalawigan, alin sa mga kahalagahan ang PINAKA-DIREKTANG nailalapat?",
+    opts: [
+      "Pinauunlad ang kasanayan sa wastong pagbuo ng kapsyon",
+      "Nagpapalawak ng kamalayan sa mga realidad, isyu, at karanasan sa lipunan",
+      "Humahasa sa kritikal na pag-iisip sa pagsuri ng mga detalye",
+      "Nagpapalinaw ng abstraktong ideya sa biswal na paraan"
+    ],
+    ans: 1,
+    exp: "Ang pagpapakita ng buhay ng mga magsasaka — isang karanasan sa lipunan — ay nagpapalawak ng kamalayan ng mambabasa sa mga realidad at karanasang ito."
+  },
+  {
+    type: "fill",
+    q: "🖼️ Isipin mo ito: Dalawang mag-aaral ang gumawa ng larawang-sanaysay tungkol sa parehong paksa — ang buhay sa probinsya. Si Ana ay nag-iwan ng mga larawan nang walang kahit isang salita. Si Ben naman ay may maingat na kapsyon at paliwanag sa bawat larawan. Ang guro ay mas pinuri ang gawa ni Ben. Ayon sa presentasyon, anong elemento ng larawang-sanaysay ang WALA sa gawa ni Ana?",
+    ans: "mga salita",
+    alt: ["salita", "words", "kapsyon", "caption"],
+    exp: "Ang mga SALITA ang pangunahing kasangkapan ng larawang-sanaysay. Kahit maganda ang mga larawan ni Ana, walang kapsyon o paliwanag — kaya't hindi naihatid nang buo ang mensahe. Ang salita at imahe ay dapat magtulungan."
+  },
+  {
+    type: "mc",
+    q: "Ang layunin ng kwento sa larawang-sanaysay ay 'gisingin ang damdamin ng mambabasa.' Bakit ito ang pinakamabisang paraan ayon sa presentasyon?",
+    opts: [
+      "Dahil mas gusto ng mga mambabasa ang emosyonal na nilalaman kaysa sa faktwal na impormasyon",
+      "Dahil ito ang pinakamabisang paraan upang maikonekta ang larawang-sanaysay sa madla",
+      "Dahil ang emosyon ay nagpapatunay na totoo ang lahat ng nakapaloob sa sanaysay",
+      "Dahil ang mga mambabasa ay mas maaalala ang kwento kung ito ay nakakaapekto sa kanilang damdamin"
+    ],
+    ans: 1,
+    exp: "Ayon sa presentasyon, ang pinakamahusay na paraan upang maikonekta ang larawang-sanaysay sa madla ay ang damdaming nakapaloob sa kwento — ito ang tulay sa pagitan ng may-akda at ng mambabasa."
+  },
+  {
+    type: "mc",
+    q: "Sino ang may-akda ng halimbawang larawang-sanaysay na binanggit sa presentasyon, at ano ang tema nito?",
+    opts: [
+      "Meanie Ashley — tungkol sa mga mag-aaral ng UST sa labas ng campus",
+      "Trisha Capulong — tungkol sa mga mag-aaral ng UST-SHS sa loob at labas ng BGPOP",
+      "Rhianne Jennifer — tungkol sa Thomasian Welcome Walk",
+      "Jan Rhay Kristine — tungkol sa pormal na klase sa UST"
+    ],
+    ans: 1,
+    exp: "Si Trisha Capulong ang may-akda at ang paksa ay ang mga mag-aaral ng UST Senior High School (UST-SHS) sa loob at labas ng BGPOP."
+  },
+  {
+    type: "tf",
+    q: "TAMA o MALI: Ang pagkakabukas-loob at emosyon ay iisang elemento lamang ng larawang-sanaysay na magkasamang nagsisilbing isang konsepto.",
+    opts: ["Tama", "Mali"],
+    ans: 1,
+    exp: "Mali. Ang pagkakabukas-loob at emosyon ay DALAWANG MAGKAIBANG elemento — ang emosyon ay nagdadagdag ng kalaliman sa kwento, habang ang pagkakabukas-loob ng manunulat ay nagbibigay ng kulay sa sanaysay."
+  },
+  {
+    type: "mc",
+    q: "Ang larawang-sanaysay ay 'nagpapalinaw ng ideya.' Kung ikukumpara sa isang simpleng sanaysay na walang larawan, ano ang pangunahing kalamangan ng larawang-sanaysay?",
+    opts: [
+      "Mas maikli ang larawang-sanaysay kaya mas madaling basahin",
+      "Ang biswal na presentasyon ay nagpapadali ng pag-unawa sa paksa na maaaring mahirap ipaliwanag sa salita lamang",
+      "Mas madaling gawin ang larawang-sanaysay kaysa sa simpleng sanaysay",
+      "Ang larawang-sanaysay ay mas tinatanggap ng mga guro kaysa sa mga simpleng sanaysay"
+    ],
+    ans: 1,
+    exp: "Ang pangunahing kalamangan ay ang biswal na presentasyon — mas madaling maunawaan ang paksa sa pamamagitan ng mga larawan kaysa sa salita lamang."
+  },
+  {
+    type: "mc",
+    q: "Ayon sa presentasyon, gaano karaming 'shots' ang inirerekomendang simulan sa paggawa ng larawang-sanaysay?",
+    opts: ["5 shots", "10 shots", "20 shots", "50 shots"],
+    ans: 1,
+    exp: "Ayon sa 'Mga Dapat Tandaan,' maaaring magsimula sa 10 shots bilang panimula sa paglikha ng larawang-sanaysay."
+  },
+  {
+    type: "mc",
+    q: "Kung bibigyan ka ng pagpipilian sa pagitan ng dalawang paksa — (A) ang iyong paboritong pagkain, at (B) ang kalagayan ng mga bata sa isang komunidad na apektado ng polusyon — alin ang mas angkop bilang paksa ng larawang-sanaysay? Bakit?",
+    opts: [
+      "A, dahil mas madaling kumuha ng larawan ng pagkain",
+      "B, dahil nagpapalawak ito ng kamalayan sa isang tunay na isyu sa lipunan at may mas malalim na emosyonal na epekto",
+      "A, dahil ang mga larawan ng pagkain ay mas maganda at mas maraming tao ang interesado",
+      "Pareho silang angkop — walang mas mainam sa pagitan ng dalawa"
+    ],
+    ans: 1,
+    exp: "Ang paksa B ay mas angkop dahil nagpapalawak ito ng kamalayan sa lipunan, nagpapahayag ng isang panig ng isyu, at nagbibigay ng mas malalim na emosyonal na koneksyon sa mambabasa — mga pangunahing layunin ng larawang-sanaysay."
+  },
+  {
+    type: "fill",
+    q: "Ang kwento sa larawang-sanaysay ay binuo upang gisingin ang ________ ng mambabasa — ito ang pinakamabisang paraan upang maikonekta ang larawang-sanaysay sa madla.",
+    ans: "damdamin",
+    alt: ["emosyon", "damdamin", "feelings", "emotions"],
+    exp: "Ayon sa 'Mga Dapat Tandaan,' ang kwento ay binuo upang gisingin ang DAMDAMIN ng mambabasa — ito ang pinakamabisang paraan upang maikonekta ang larawang-sanaysay sa madla."
+  }
+];
+
+let score = 0;
+
+function renderQuiz() {
+  const container = document.getElementById('quiz');
+  questions.forEach((item, i) => {
+    const card = document.createElement('div');
+    card.className = 'question-card';
+    card.id = `card-${i}`;
+
+    const badgeClass = item.type === 'mc' ? 'badge-mc' : item.type === 'tf' ? 'badge-tf' : 'badge-fill';
+    const badgeLabel = item.type === 'mc' ? 'Maramihang Pagpipilian' : item.type === 'tf' ? 'Tama o Mali' : 'Punan ang Patlang';
+
+    let inputHTML = '';
+    if (item.type === 'mc' || item.type === 'tf') {
+      inputHTML = `<div class="options" id="opts-${i}">
+        ${item.opts.map((o, j) => `<button class="option-btn" onclick="selectMC(${i},${j})">${item.type==='mc'?String.fromCharCode(65+j)+'. ':''}${o}</button>`).join('')}
+      </div>`;
+    } else {
+      inputHTML = `<div class="hint">Isulat ang nawawalang salita o parirala.</div>
+      <div class="fill-wrap">
+        <input class="fill-input" id="fill-${i}" type="text" placeholder="Isulat ang sagot dito..." onkeydown="if(event.key==='Enter') submitFill(${i})">
+        <button class="fill-btn" id="fillbtn-${i}" onclick="submitFill(${i})">Isumite</button>
+      </div>`;
+    }
+
+    card.innerHTML = `
+      <div class="q-number">Tanong ${i+1} · 1 punto <span class="q-type-badge ${badgeClass}">${badgeLabel}</span></div>
+      <div class="q-text">${item.q}</div>
+      ${inputHTML}
+      <div class="feedback" id="fb-${i}"></div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function selectMC(qi, selected) {
+  const card = document.getElementById(`card-${qi}`);
+  if (card.classList.contains('correct') || card.classList.contains('wrong')) return;
+  const opts = document.querySelectorAll(`#opts-${qi} .option-btn`);
+  opts.forEach(b => b.disabled = true);
+  const correct = questions[qi].ans;
+  const fb = document.getElementById(`fb-${qi}`);
+  if (selected === correct) {
+    opts[selected].classList.add('correct-ans');
+    card.classList.add('correct');
+    fb.textContent = '✅ Tama! ' + questions[qi].exp;
+    fb.className = 'feedback show correct';
+    score++;
+  } else {
+    opts[selected].classList.add('wrong-ans');
+    opts[correct].classList.add('correct-ans');
+    card.classList.add('wrong');
+    fb.textContent = '❌ Mali. ' + questions[qi].exp;
+    fb.className = 'feedback show wrong';
+  }
+  document.getElementById('scoreDisplay').textContent = `${score} / 20`;
+}
+
+function submitFill(qi) {
+  const card = document.getElementById(`card-${qi}`);
+  if (card.classList.contains('correct') || card.classList.contains('wrong')) return;
+  const input = document.getElementById(`fill-${qi}`);
+  const btn = document.getElementById(`fillbtn-${qi}`);
+  const fb = document.getElementById(`fb-${qi}`);
+  const userAns = input.value.trim().toLowerCase();
+  if (!userAns) return;
+  const item = questions[qi];
+  const correctAns = item.ans.toLowerCase();
+  const alts = (item.alt || []).map(a => a.toLowerCase());
+  const isCorrect = userAns === correctAns || alts.includes(userAns) || correctAns.includes(userAns);
+  input.disabled = true; btn.disabled = true;
+  if (isCorrect) {
+    input.classList.add('correct-ans'); card.classList.add('correct');
+    fb.textContent = '✅ Tama! ' + item.exp;
+    fb.className = 'feedback show correct';
+    score++;
+  } else {
+    input.classList.add('wrong-ans'); card.classList.add('wrong');
+    fb.textContent = `❌ Mali. Tamang sagot: "${item.ans}." ${item.exp}`;
+    fb.className = 'feedback show wrong';
+  }
+  document.getElementById('scoreDisplay').textContent = `${score} / 20`;
+}
+
+function showResult() {
+  const box = document.getElementById('resultBox');
+  box.style.display = 'block';
+  box.scrollIntoView({ behavior: 'smooth' });
+  const pct = (score / 20) * 100;
+  let title, msg;
+  if (pct === 100) { title = '🏆 Perpekto! 20/20'; msg = 'Kahanga-hanga! Lubos na naunawaan mo ang lahat ng aralin tungkol sa Larawang Sanaysay.'; }
+  else if (pct >= 80) { title = `🥇 Napakahusay! ${score}/20`; msg = 'Mataas ang iyong marka! Kaunting pag-aaral pa at magiging perpekto ka na.'; }
+  else if (pct >= 60) { title = `📚 Pasado! ${score}/20`; msg = 'Magandang simula! Subukang balikan ang mga konsepto ng mga elemento at kahalagahan.'; }
+  else { title = `💡 Kailangan ng Dagdag na Pag-aaral: ${score}/20`; msg = 'Huwag panghinaan ng loob. Balikan ang presentasyon ng Larawang Sanaysay at subukang muli!'; }
+  document.getElementById('resultTitle').textContent = title;
+  document.getElementById('resultMsg').textContent = msg;
+}
+
+renderQuiz();
+</script>
+</body>
+</html>
